@@ -157,9 +157,9 @@ preparar_python() {
         ) || return 1
         python_pre="$temporal/interprete/usr/bin/$version"
     fi
-    "$python_pre" -c 'import sys, ssl, zipfile; sys.exit(sys.version_info < (3,11))'
+    "$python_pre" -c 'import sys, ssl, zipfile; sys.exit(sys.version_info[:2] not in ((3,12), (3,13), (3,14)))'
 }
-estado "Python 3.11 o posterior con TLS y ZIP" preparar_python
+estado "CPython 3.12, 3.13 o 3.14 con TLS y ZIP" preparar_python
 
 # Solo se interpreta el manifiesto tras verificar su firma con la clave del editor.
 revision=
