@@ -378,4 +378,8 @@ Contraseña: admin
 Al ingresar se te pedirá cambiar la contraseña.
 Hazlo de inmediato desde cualquier equipo de la red privada.
 Usa una red de confianza. HTTP no cifra las credenciales.
+
+Antes de iniciar pruebas, abre Administración → Licencia.
+Descarga la solicitud de este servidor e importa la licencia firmada.
+La activación y la renovación funcionan sin Internet.
 FIN

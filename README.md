@@ -10,6 +10,12 @@ El script valida los requisitos antes de instalar. Para ejecutar solo el diagnó
 
 Abre la dirección mostrada al finalizar desde una red de confianza y cambia la contraseña de inmediato. HTTP no cifra la conexión. Restringe el acceso a la red autorizada y configura HTTPS para su uso compartido.
 
+## Licencia sin conexión
+
+Cada servidor necesita su propia licencia para iniciar o programar pruebas, también en simulación. Tras cambiar la contraseña inicial, abre **Administración → Licencia** y descarga la solicitud `.zreq`. Envía ese archivo al proveedor por el canal acordado. En el mismo panel selecciona el archivo firmado `.zlic` que recibas, pulsa **Revisar licencia**, comprueba el cliente y el vencimiento y confirma la activación. Para renovar, repite el proceso con una fecha posterior.
+
+La validación se hace en el servidor sin Internet. La vigencia termina al finalizar la fecha indicada, hora de Panamá, sin período de gracia. Las pruebas activas pueden finalizar y el historial y las exportaciones siguen disponibles. La instalación inicial y la descarga de actualizaciones sí necesitan acceso a los destinos de distribución.
+
 ## Actualizaciones
 
 En **Administración → Actualizaciones** selecciona **Buscar actualizaciones**. Revisa la versión disponible y pulsa **Aplicar y reiniciar** o **Cancelar**. No necesitas Git ni una cuenta de GitHub. Evita actualizar durante pruebas o reservas. Conserva copias de seguridad de los datos y de la clave local de la plataforma.
