@@ -18,7 +18,9 @@ Abre la dirección mostrada al finalizar desde una red de confianza y cambia la 
 
 ## Licencia sin conexión
 
-Cada servidor necesita su propia licencia para iniciar o programar pruebas, también en simulación. Tras cambiar la contraseña inicial, abre **Administración → Licencia** y descarga la solicitud `.zreq`. Envía ese archivo al proveedor por el canal acordado. En el mismo panel selecciona el archivo firmado `.zlic` que recibas, pulsa **Revisar licencia**, comprueba el cliente y el vencimiento y confirma la activación. Para renovar, repite el proceso con una fecha posterior.
+Cada servidor necesita su propia licencia para iniciar o programar pruebas, también en simulación. Al terminar, el instalador muestra el código ZC y guarda la solicitud en `/opt/zombies-creatio/panel/<código-ZC>.zreq`. Envía al proveedor solo el código o el archivo de cada VM por el canal acordado. Evita compartir la salida completa porque incluye las credenciales iniciales.
+
+Tras cambiar la contraseña, abre **Administración → Licencia**. Puedes volver a descargar la solicitud desde allí. Para activar el servidor, selecciona el archivo firmado `.zlic` que recibas, pulsa **Revisar licencia**, comprueba el cliente y el vencimiento y confirma la activación. Para renovar, repite el proceso con una fecha posterior.
 
 La validación se hace en el servidor sin Internet. La vigencia termina al finalizar la fecha indicada, hora de Panamá, sin período de gracia. Las pruebas activas pueden finalizar y el historial y las exportaciones siguen disponibles. La instalación inicial y la descarga de actualizaciones sí necesitan acceso a los destinos de distribución.
 

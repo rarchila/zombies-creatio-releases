@@ -459,7 +459,27 @@ Al ingresar se te pedirá cambiar la contraseña.
 Hazlo de inmediato desde cualquier equipo de la red privada.
 Usa una red de confianza. HTTP no cifra las credenciales.
 
-Antes de iniciar pruebas, abre Administración → Licencia.
-Descarga la solicitud de este servidor e importa la licencia firmada.
-La activación y la renovación funcionan sin Internet.
+=== Solicitud de licencia de esta VM ===
+FIN
+
+# El paquete firmado calcula el mismo identificador que Administración → Licencia.
+# Un problema al exportar la solicitud no invalida un servicio ya instalado.
+if codigo=$(.venv/bin/python -c 'from app.licensing import server_id; print(server_id() or "")') &&
+    [[ $codigo =~ ^ZC(-[A-F0-9]{4}){6}$ ]]; then
+    solicitud="$destino/$codigo.zreq"
+    echo "Código del servidor: $codigo"
+    if (set -C; printf '%s\n' "$codigo" > "$solicitud"); then
+        echo "Archivo de solicitud: $solicitud"
+        echo "Envía al proveedor solo el código ZC o el archivo .zreq de esta VM."
+    else
+        echo "[AVISO] No se pudo guardar la solicitud. Envía al proveedor solo el código ZC."
+    fi
+else
+    echo "[AVISO] No se pudo obtener el código ZC. Revisa /etc/machine-id y consulta Administración → Licencia."
+fi
+cat <<FIN
+
+También puedes obtener el archivo en Administración → Licencia → Descargar solicitud.
+Cuando recibas el .zlic de esta VM, selecciónalo en Administración → Licencia,
+pulsa Revisar licencia y confirma la activación. No necesitas Internet para activarla.
 FIN
