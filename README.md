@@ -3,7 +3,7 @@
 Instala la plataforma desde una cuenta normal con sudo y una sesión de usuario de systemd. Usa Ubuntu Server 24.04 o posterior, amd64 o arm64, con CPython 3.12, 3.13 o 3.14 del sistema. Necesitas curl, OpenSSL, certificados de confianza, conexión a Internet, una IPv4 privada, el puerto 8000 libre y al menos 2 GiB disponibles en tu directorio personal.
 
 ```bash
-curl -fsSLo instalar.sh https://raw.githubusercontent.com/rarchila/zombies-creatio-releases/main/instalar.sh && sudo -v && bash instalar.sh
+curl -fsSLo instalar.sh https://raw.githubusercontent.com/rarchila/zombies-creatio-releases/main/instalar.sh && (sudo -n true 2>/dev/null || sudo -v) && bash instalar.sh
 ```
 
 El script valida los requisitos antes de instalar. Para ejecutar solo el diagnóstico, añade `--verificar` al final. La cuenta debe conservar el permiso de sudo durante el proceso. Si hay varias interfaces, puedes indicar la IP con `IP_SERVIDOR=192.168.1.20 bash instalar.sh`.
