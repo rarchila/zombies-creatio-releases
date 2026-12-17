@@ -11,13 +11,14 @@ if (( $# > 1 )) || [[ ${1:-} != "" && $1 != --verificar ]]; then
     exit 2
 fi
 repo=https://github.com/rarchila/zombies-creatio-releases/releases
-destino="$HOME/zombies-creatio"
+base=/opt/zombies-creatio
+destino="$base/panel"
 servicio=zombies-creatio.service
 unidad="$HOME/.config/systemd/user/$servicio"
 puerto=8000
 usuario=$(id -un)
 # La unidad y la CLI deben resolver la misma caché tras cerrar SSH.
-export PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright"
+export PLAYWRIGHT_BROWSERS_PATH="$destino/navegadores"
 cache=$PLAYWRIGHT_BROWSERS_PATH
 paquetes=(ca-certificates curl openssl iproute2 libatomic1 python3 python3-venv tzdata)
 apt_opciones=(-o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
@@ -26,7 +27,15 @@ apt_instalar=(apt-get "${apt_opciones[@]}" -o Dpkg::Options::=--force-confdef
 errores=()
 correctos=0
 temporal=
-trap 'if [[ -n $temporal ]]; then rm -rf -- "$temporal"; fi' EXIT
+base_nueva=false
+panel_nuevo=false
+limpiar() {
+    if [[ -n $temporal ]]; then rm -rf -- "$temporal"; fi
+    # Nunca borrar recursivamente un destino ni quitar un montaje del cliente.
+    if $panel_nuevo; then sudo -n rmdir -- "$destino" || true; fi
+    if $base_nueva; then sudo -n rmdir -- "$base" || true; fi
+}
+trap limpiar EXIT
 
 estado() {
     local titulo=$1
@@ -57,13 +66,37 @@ escribible() {
     while ruta_libre "$ruta"; do ruta=$(dirname "$ruta"); done
     [[ -d $ruta && -w $ruta && -x $ruta ]]
 }
-comprobar_home() {
-    temporal=$(mktemp -d "$HOME/.zombies-pre.XXXXXXXX") || return 1
-    cp /bin/true "$temporal/prueba" && "$temporal/prueba"
+directorio_protegido() {
+    # Evitar que otra cuenta sustituya la ruta entre las llamadas a sudo.
+    [[ -d $1 && ! -L $1 && $(stat -c '%u:%a' -- "$1") =~ ^0:[0-7]?[0-7][0145][0145]$ ]]
 }
-espacio() {
+preparar_destino() {
     local libre
-    libre=$(df -Pk "$HOME" | awk 'END {print $4}') && (( libre >= 2 * 1024 * 1024 ))
+    # La raíz puede ser un volumen dedicado con lost+found. No se cambia
+    # su dueño. Solo se entrega al usuario un subdirectorio recién creado.
+    directorio_protegido /opt || return 1
+    if ruta_libre "$base"; then
+        sudo -n mkdir -m 0755 -- "$base" || return 1
+        base_nueva=true
+    fi
+    directorio_protegido "$base" || return 1
+    libre=$(df -Pk "$base" | awk 'END {print $4}') || return 1
+    if (( libre < 1536 * 1024 )); then
+        echo "Hay $((libre / 1024)) MiB libres en $base. Libera espacio o monta un volumen dedicado con al menos 1536 MiB libres." >&2
+        return 1
+    fi
+    if (( libre < 2048 * 1024 )); then
+        echo "[AVISO] Espacio limitado en $base. Para historial, evidencias y actualizaciones se recomienda un volumen de 15 GiB o más."
+    fi
+    sudo -n mkdir -m 0700 -- "$destino" || return 1
+    panel_nuevo=true
+    sudo -n chown --no-dereference "$(id -u):$(id -g)" "$destino" || return 1
+    temporal=$(mktemp -d "$destino/.pre.XXXXXXXX") || return 1
+    cp /bin/true "$temporal/prueba" || return 1
+    if ! "$temporal/prueba"; then
+        echo "[FALLO] No se pueden ejecutar programas en $base. Comprueba si el volumen está montado con noexec." >&2
+        return 1
+    fi
 }
 sin_servicio() {
     local estado_unidad
@@ -98,10 +131,8 @@ fi
 estado "Ubuntu Server 24.04 o posterior" ubuntu
 estado "Arquitectura amd64 o arm64" arquitectura
 estado "Directorio de instalación libre: $destino" ruta_libre "$destino"
-estado "Escritura y ejecución en HOME" comprobar_home
-estado "Al menos 2 GiB libres en HOME" espacio
+estado "Directorio anterior libre en HOME" ruta_libre "$HOME/zombies-creatio"
 estado "Escritura de unidades systemd" escribible "$(dirname "$unidad")"
-estado "Escritura de la caché de navegadores" escribible "$cache"
 estado "Sesión systemd del usuario (inicia sesión por SSH con tu propia cuenta)" bash -c 'systemctl --user show-environment >/dev/null'
 estado "Unidad $servicio disponible para una instalación nueva" sin_servicio
 estado "loginctl disponible" test -x /usr/bin/loginctl
@@ -148,6 +179,17 @@ if [[ -n $servidor ]]; then
 else
     pendiente "Puerto TCP $puerto sin IPv4 seleccionada"
 fi
+
+if (( ${#errores[@]} )); then
+    echo "Instalación cancelada. Corrige los requisitos indicados antes de preparar $base." >&2
+    exit 1
+fi
+if ! preparar_destino; then
+    echo "[FALLO] Revisa el espacio, permisos sudo y ejecución en $base. /opt y $base deben pertenecer a root, sin enlaces ni escritura para grupo u otros." >&2
+    exit 1
+fi
+echo "[OK] Espacio, escritura y ejecución en $destino."
+((correctos+=1))
 
 # APT sólo actualiza índices y descarga archivos durante el diagnóstico.
 # sudo -l comprueba la política, sudo -n impide pedir contraseña.
@@ -296,8 +338,8 @@ else
 fi
 if [[ -n $temporal && -x $driver/node ]]; then
     estado "Resolución de bibliotecas de Chromium en Ubuntu" bibliotecas
-    estado "Descarga de Chromium, Headless Shell y FFmpeg" env PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 PLAYWRIGHT_BROWSERS_PATH="$temporal/navegadores" \
-        "${controlador[@]}" install chromium
+    estado "Descarga de Chromium Headless Shell y FFmpeg" env PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 PLAYWRIGHT_BROWSERS_PATH="$temporal/navegadores" \
+        "${controlador[@]}" install chromium --only-shell
 else
     pendiente "Bibliotecas y descargas de Chromium (se requiere Playwright)"
 fi
@@ -322,18 +364,18 @@ echo "=== Instalando Zombies Creatio ==="
 sudo -n "${instalacion[@]}"
 url="http://$servidor:$puerto"
 etapa="preparar la versión firmada"
-mkdir "$destino"
+guardar_incompleto() {
+    local respaldo="$base/panel-incompleto-${temporal##*.}"
+    rm -rf -- "$temporal"
+    cd /
+    sudo -n mv -Tn -- "$destino" "$respaldo" &&
+        echo "Instalación incompleta en $respaldo. Puedes volver a ejecutar el script." >&2
+}
+trap guardar_incompleto EXIT
 mkdir "$destino/versions"
 mv -T "$temporal/proyecto" "$destino/versions/$revision"
 ln -s "versions/$revision" "$destino/current"
 cd "$destino/versions/$revision"
-guardar_incompleto() {
-    local respaldo
-    respaldo=$(mktemp -d "$HOME/.zombies-incompleto.XXXXXXXX")
-    mv -T "$destino" "$respaldo/proyecto"
-    echo "Instalación incompleta en $respaldo/proyecto. Puedes volver a ejecutar el script." >&2
-}
-trap 'guardar_incompleto; rm -rf -- "$temporal"' EXIT
 
 etapa="instalar las dependencias de Python"
 python3 -m venv .venv
@@ -345,7 +387,7 @@ mkdir -p "$cache"
 for navegador in "$temporal"/navegadores/*; do
     mv -nT "$navegador" "$cache/${navegador##*/}"
 done
-.venv/bin/python -m playwright install chromium
+.venv/bin/python -m playwright install chromium --only-shell
 .venv/bin/python - <<'PY'
 from playwright.sync_api import sync_playwright
 
@@ -364,11 +406,12 @@ cat > "$unidad" <<UNIT
 Description=Zombies Creatio
 
 [Service]
-WorkingDirectory=%h/zombies-creatio
+WorkingDirectory=$destino
 Environment=PANEL_HOSTS=$servidor
-Environment=ZOMBIES_DATA=%h/zombies-creatio/data
-Environment=PLAYWRIGHT_BROWSERS_PATH=%h/.cache/ms-playwright
-ExecStart=%h/zombies-creatio/current/.venv/bin/python -m uvicorn app.main:app --app-dir %h/zombies-creatio/current --host $servidor --port $puerto --workers 1 --no-proxy-headers
+Environment=ZOMBIES_DATA=$destino/data
+Environment=PLAYWRIGHT_BROWSERS_PATH=$cache
+Environment=PIP_NO_CACHE_DIR=1
+ExecStart=$destino/current/.venv/bin/python -m uvicorn app.main:app --app-dir $destino/current --host $servidor --port $puerto --workers 1 --no-proxy-headers
 Restart=on-failure
 RestartSec=5
 UMask=0077

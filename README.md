@@ -1,10 +1,14 @@
 # Zombies Creatio para Ubuntu Server
 
-Instala la plataforma desde una cuenta normal con sudo y una sesión de usuario de systemd. Usa Ubuntu Server 24.04 o posterior, incluida la edición Minimal, amd64 o arm64, con CPython 3.12, 3.13 o 3.14 del sistema. Necesitas conexión a Internet, una IPv4 privada, el puerto 8000 libre y al menos 2 GiB disponibles en tu directorio personal.
+Instala la plataforma desde una cuenta normal con sudo y una sesión de usuario de systemd. Usa Ubuntu Server 24.04 o posterior, incluida la edición Minimal, amd64 o arm64, con CPython 3.12, 3.13 o 3.14 del sistema. Necesitas conexión a Internet, una IPv4 privada, el puerto 8000 libre y al menos 1536 MiB libres para la instalación en `/opt/zombies-creatio`.
 
 ```bash
 sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ca-certificates curl openssl && curl -qfsSLo instalar.sh https://raw.githubusercontent.com/rarchila/zombies-creatio-releases/main/instalar.sh && (sudo -n true 2>/dev/null || sudo -v) && bash instalar.sh
 ```
+
+Para instalaciones nuevas, el script prepara `/opt/zombies-creatio/panel` con acceso exclusivo para la cuenta del servicio. Ahí guarda las versiones, los datos y Chromium Headless Shell. La unidad de systemd y la clave de la bóveda permanecen en `~/.config`. El panel conserva las actualizaciones desde Administración. Las instalaciones anteriores siguen en su ruta original y no se migran al repetir el comando.
+
+Si usas un volumen dedicado, móntalo en `/opt/zombies-creatio` antes de instalar. Se recomiendan 15 GiB o más para conservar historial, evidencias y versiones. La ruta debe permitir ejecución. Tanto `/opt` como la carpeta base deben pertenecer a root y permitir escritura solo al propietario. El script no modifica particiones. Comprueba el espacio disponible con `df -h /opt /var /tmp` y añade la ruta del volumen si ya está montado.
 
 El comando prepara los certificados, curl y OpenSSL con APT antes de descargar el instalador. Este paso puede instalar paquetes incluso si después eliges el diagnóstico. El servidor necesita una cuenta con sudo, una sesión de systemd y acceso a los repositorios Main y Universe de Ubuntu o a un espejo equivalente. El instalador comprueba la disponibilidad de `python3-venv` y `python3-pip-whl` sin cambiar los repositorios. Si falta alguno, solicita a Infraestructura que lo habilite y repite el comando.
 
