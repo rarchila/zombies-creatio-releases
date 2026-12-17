@@ -1,10 +1,12 @@
 # Zombies Creatio para Ubuntu Server
 
-Instala la plataforma desde una cuenta normal con sudo y una sesión de usuario de systemd. Usa Ubuntu Server 24.04 o posterior, amd64 o arm64, con CPython 3.12, 3.13 o 3.14 del sistema. Necesitas curl, OpenSSL, certificados de confianza, conexión a Internet, una IPv4 privada, el puerto 8000 libre y al menos 2 GiB disponibles en tu directorio personal.
+Instala la plataforma desde una cuenta normal con sudo y una sesión de usuario de systemd. Usa Ubuntu Server 24.04 o posterior, incluida la edición Minimal, amd64 o arm64, con CPython 3.12, 3.13 o 3.14 del sistema. Necesitas conexión a Internet, una IPv4 privada, el puerto 8000 libre y al menos 2 GiB disponibles en tu directorio personal.
 
 ```bash
-curl -fsSLo instalar.sh https://raw.githubusercontent.com/rarchila/zombies-creatio-releases/main/instalar.sh && (sudo -n true 2>/dev/null || sudo -v) && bash instalar.sh
+sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ca-certificates curl openssl && curl -qfsSLo instalar.sh https://raw.githubusercontent.com/rarchila/zombies-creatio-releases/main/instalar.sh && (sudo -n true 2>/dev/null || sudo -v) && bash instalar.sh
 ```
+
+El comando prepara los certificados, curl y OpenSSL con APT antes de descargar el instalador. Este paso puede instalar paquetes incluso si después eliges el diagnóstico. El servidor necesita una cuenta con sudo, una sesión de systemd y acceso a los repositorios Main y Universe de Ubuntu o a un espejo equivalente. El instalador comprueba la disponibilidad de `python3-venv` y `python3-pip-whl` sin cambiar los repositorios. Si falta alguno, solicita a Infraestructura que lo habilite y repite el comando.
 
 El script valida los requisitos antes de instalar. Para ejecutar solo el diagnóstico, añade `--verificar` al final. La cuenta debe conservar el permiso de sudo durante el proceso. Si hay varias interfaces, puedes indicar la IP con `IP_SERVIDOR=192.168.1.20 bash instalar.sh`.
 

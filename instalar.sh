@@ -79,6 +79,22 @@ if (( EUID == 0 )); then
 fi
 echo "[OK] Usuario sin privilegios de root"
 ((correctos+=1))
+# Las imágenes Minimal varían según el proveedor. Comprobar las capacidades
+# reales también cubre imágenes personalizadas sin metapaquetes de Ubuntu.
+if [[ -f /etc/cloud/build.info ]] && grep -qi minimal /etc/cloud/build.info ||
+    ! dpkg-query -W -f='${Status}' ubuntu-server 2>/dev/null | grep -q 'ok installed'; then
+    echo "[INFO] Perfil mínimo o personalizado. Comprobando herramientas de arranque."
+fi
+if ! command -v sudo >/dev/null; then
+    echo "[FALLO] Pide al administrador que instale sudo y autorice tu cuenta para la instalación." >&2
+    exit 1
+fi
+if ! command -v curl >/dev/null || ! command -v openssl >/dev/null ||
+    [[ ! -s /etc/ssl/certs/ca-certificates.crt ]]; then
+    echo "[FALLO] Faltan herramientas HTTPS o certificados. Ejecuta el comando completo de instalación o prepara estos paquetes:" >&2
+    echo "sudo apt-get update && sudo apt-get install -y ca-certificates curl openssl" >&2
+    exit 1
+fi
 estado "Ubuntu Server 24.04 o posterior" ubuntu
 estado "Arquitectura amd64 o arm64" arquitectura
 estado "Directorio de instalación libre: $destino" ruta_libre "$destino"
@@ -86,7 +102,7 @@ estado "Escritura y ejecución en HOME" comprobar_home
 estado "Al menos 2 GiB libres en HOME" espacio
 estado "Escritura de unidades systemd" escribible "$(dirname "$unidad")"
 estado "Escritura de la caché de navegadores" escribible "$cache"
-estado "Sesión systemd del usuario" bash -c 'systemctl --user show-environment >/dev/null'
+estado "Sesión systemd del usuario (inicia sesión por SSH con tu propia cuenta)" bash -c 'systemctl --user show-environment >/dev/null'
 estado "Unidad $servicio disponible para una instalación nueva" sin_servicio
 estado "loginctl disponible" test -x /usr/bin/loginctl
 estado "Permiso sudo sin preguntas para activar la persistencia" sudo -n -l loginctl enable-linger "$usuario"
@@ -141,6 +157,27 @@ actualizar_indices() {
         apt_listo=true
 }
 estado "Acceso no interactivo a los índices APT de Ubuntu" actualizar_indices
+# Comprobar candidatos, no nombres de archivos de configuración. Un espejo
+# interno puede ofrecer los paquetes de Universe con otro nombre.
+comprobar_repositorios() {
+    local candidatos paquete
+    candidatos=$(LC_ALL=C apt-cache policy python3-venv python3-pip-whl) || return 1
+    for paquete in python3-venv python3-pip-whl; do
+        if ! awk -v nombre="$paquete:" '
+            /^[^ ]/ { actual=$1 }
+            actual==nombre && $1=="Candidate:" && $2!="(none)" && NF==2 { disponible=1 }
+            END { exit !disponible }
+        ' <<< "$candidatos"; then
+            echo "[FALLO] APT no ofrece $paquete. Habilita Universe para tu versión de Ubuntu o pide el paquete en el espejo interno y vuelve a ejecutar el comando." >&2
+            return 1
+        fi
+    done
+}
+if $apt_listo; then
+    if ! comprobar_repositorios; then exit 1; fi
+    echo "[OK] APT ofrece python3-venv y python3-pip-whl."
+    ((correctos+=1))
+fi
 # En imágenes mínimas, extraer temporalmente el intérprete de Ubuntu
 # para resolver las ruedas antes de instalar python3 y python3-venv.
 python_pre=python3
